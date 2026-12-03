@@ -41,7 +41,7 @@ export type ContractField = {
   multiline?: boolean
 }
 
-export type ContractGroup = 'termos-odontologicos' | 'orientacoes-odontologicas'
+export type ContractGroup = 'termos-odontologicos' | 'orientacoes-odontologicas' | 'termos-administrativos'
 
 export type ContractTemplate = {
   id: string
@@ -60,6 +60,7 @@ export type ContractTemplate = {
 export const GROUP_LABELS: Record<ContractGroup, string> = {
   'termos-odontologicos': 'Termos odontológicos',
   'orientacoes-odontologicas': 'Orientações odontológicas',
+  'termos-administrativos': 'Termos administrativos',
 }
 
 // ---------------------------------------------------------------------------

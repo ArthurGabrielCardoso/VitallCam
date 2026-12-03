@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from 'react'
 import {
-  FileSignature, Search, ClipboardList, ChevronRight, ChevronLeft, FileCheck2, Trash2,
+  FileSignature, Search, ClipboardList, Wallet, ChevronRight, ChevronLeft, FileCheck2, Trash2,
 } from 'lucide-react'
 import {
   useContratosEmitidos, useRegistrarContrato, useApagarContrato, type ContratoEmitido,
@@ -31,6 +31,7 @@ interface ContractLibraryProps {
 const GROUP_ICON: Record<ContractGroup, typeof FileSignature> = {
   'termos-odontologicos': FileSignature,
   'orientacoes-odontologicas': ClipboardList,
+  'termos-administrativos': Wallet,
 }
 
 /** "hoje 14:32" / "ontem" / "18/08/2026" — o recente é o que importa na lista. */

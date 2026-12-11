@@ -7,7 +7,7 @@
 
 import { GetObjectCommand } from '@aws-sdk/client-s3'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
-import { createClient } from '@supabase/supabase-js'
+import { supabaseServidor } from '@/lib/supabase-servidor'
 import { NextResponse } from 'next/server'
 import { getR2Client, getR2Config, isValidR2Key } from '@/lib/r2'
 import { SegredoAusenteError, validarToken } from '@/lib/contrato-link'
@@ -49,10 +49,9 @@ export async function GET(request: Request, { params }: { params: { id: string }
       return aviso('Link inválido', 'Peça uma nova cópia na recepção da clínica.', 403)
     }
 
-    const supabase = createClient(
-      (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim(),
-      (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '').trim(),
-    )
+    // O paciente não tem login: quem lê o banco é o servidor, depois de o
+    // token do link já ter sido conferido acima.
+    const supabase = supabaseServidor()
     const { data, error } = await supabase
       .from('contratos_emitidos')
       .select('via_assinada_key')

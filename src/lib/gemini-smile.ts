@@ -1,15 +1,9 @@
-import { GoogleGenAI } from "@google/genai"
+import { geminiPeloServidor } from "./gemini-cliente"
 
 // Função para transformar sorriso usando APENAS Google Gemini 2.5 Flash Image
 export async function transformSmileWithGemini(imageData: string): Promise<string> {
-  const apiKey = process.env.NEXT_PUBLIC_GEMINI_API_KEY
-
-  if (!apiKey) {
-    throw new Error('GEMINI_API_KEY não configurada. Adicione no .env.local: NEXT_PUBLIC_GEMINI_API_KEY=sua_chave')
-  }
-
-  // Inicializar Google GenAI
-  const ai = new GoogleGenAI({ apiKey })
+  // A chave fica no servidor (/api/gemini)
+  const ai = geminiPeloServidor()
 
   // Converter base64 para formato correto (remover prefixo data:image/...)
   const base64Image = imageData.includes('base64,')

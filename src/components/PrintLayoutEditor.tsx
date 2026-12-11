@@ -386,15 +386,11 @@ export default function PrintLayoutEditor({
       toast({ variant: 'destructive', title: 'Selecione um trecho do texto primeiro' })
       return
     }
-    const apiKey = process.env.NEXT_PUBLIC_GEMINI_API_KEY
-    if (!apiKey) {
-      toast({ variant: 'destructive', title: 'IA indisponível', description: 'Configure NEXT_PUBLIC_GEMINI_API_KEY' })
-      return
-    }
     setAiLoading(true)
     try {
-      const { GoogleGenAI } = await import('@google/genai')
-      const ai = new GoogleGenAI({ apiKey })
+      // A chave fica no servidor (/api/gemini)
+      const { geminiPeloServidor } = await import('@/lib/gemini-cliente')
+      const ai = geminiPeloServidor()
       const prompt = `Você é um assistente para laudos odontológicos. Melhore o trecho a seguir mantendo o sentido, corrigindo gramática e deixando o texto profissional, claro e conciso. Não invente informações. Responda APENAS com o texto melhorado, sem aspas nem comentários.\n\nTrecho:\n${text}`
       const response = await ai.models.generateContent({
         model: 'gemini-2.0-flash-exp',

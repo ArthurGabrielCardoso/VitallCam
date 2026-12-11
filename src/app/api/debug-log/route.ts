@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { supabase } from '@/lib/supabase'
+import { supabaseServidor } from '@/lib/supabase-servidor'
 
 /**
  * Cliente sem os tipos gerados, só para esta tabela.
@@ -10,7 +10,7 @@ import { supabase } from '@/lib/supabase'
  * inteiro obrigaria a declarar todas as tabelas novas de uma vez; isto aqui é um
  * commit de diagnóstico, então o desvio fica contido em uma linha.
  */
-const banco = supabase as unknown as {
+type Banco = {
   from: (tabela: string) => {
     insert: (valores: Record<string, unknown>) => Promise<{ error: { code?: string; message?: string } | null }>
     select: (colunas: string) => {
@@ -27,6 +27,9 @@ const banco = supabase as unknown as {
   }
   rpc: (nome: string) => Promise<unknown>
 }
+
+/** Um cliente por pedido: o token de servidor é assinado na hora e vale 1 minuto. */
+const banco = () => supabaseServidor() as unknown as Banco
 
 export const dynamic = 'force-dynamic'
 
@@ -56,7 +59,7 @@ export async function POST(req: NextRequest) {
   if (!trilha.trim()) return NextResponse.json({ ok: true, ignorado: 'vazio' })
 
   const origem = /^NAVEGADOR/m.test(trilha) ? 'navegador' : 'app'
-  const { error } = await banco
+  const { error } = await banco()
     .from('diagnostico_impressao')
     .insert({ origem, trilha: trilha.slice(0, 20_000) })
 
@@ -72,7 +75,7 @@ export async function POST(req: NextRequest) {
 
   // Guardar para sempre uma ferramenta que só investiga a semana corrente seria
   // lixo acumulando; a limpeza sai de graça aqui.
-  await banco.rpc('limpar_diagnostico_impressao').then(() => undefined, () => undefined)
+  await banco().rpc('limpar_diagnostico_impressao').then(() => undefined, () => undefined)
   return NextResponse.json({ ok: true })
 }
 
@@ -81,7 +84,7 @@ export async function GET(req: NextRequest) {
   const pedido = Number(req.nextUrl.searchParams.get('n'))
   const quantas = Number.isFinite(pedido) && pedido > 0 ? Math.min(pedido, 100) : 20
 
-  const { data, error } = await banco
+  const { data, error } = await banco()
     .from('diagnostico_impressao')
     .select('created_at, origem, trilha')
     .order('created_at', { ascending: false })
@@ -110,7 +113,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function DELETE() {
-  const { error } = await banco.from('diagnostico_impressao').delete().gte('created_at', '1970-01-01')
+  const { error } = await banco().from('diagnostico_impressao').delete().gte('created_at', '1970-01-01')
   if (error) return NextResponse.json({ ok: false, erro: error.message }, { status: 500 })
   return NextResponse.json({ ok: true })
 }

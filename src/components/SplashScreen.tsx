@@ -1,8 +1,11 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { usePathname } from 'next/navigation'
 
 export default function SplashScreen() {
+  // A tela de login não mostra marca nem nome do sistema.
+  const naTelaDeLogin = usePathname() === '/login'
   const [mounted, setMounted]   = useState(false)
   const [showText, setShowText] = useState(false)  // t=2s: text panel expands
   const [showTag,  setShowTag]  = useState(false)  // t=3.7s: tagline slides up
@@ -22,7 +25,7 @@ export default function SplashScreen() {
     return () => timers.forEach(clearTimeout)
   }, [])
 
-  if (!mounted || hidden) return null
+  if (!mounted || hidden || naTelaDeLogin) return null
 
   return (
     <div

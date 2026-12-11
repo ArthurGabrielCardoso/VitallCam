@@ -14,8 +14,8 @@
  * não consegue roubá-lo.
  */
 
-import { base64url, chaveSessao, hmac, iguaisTempoConstante } from './cripto'
-import { COOKIE_SESSAO, VALIDADE_SEGUNDOS } from './config'
+import { base64url, chaveAparelho, chaveSessao, hmac, iguaisTempoConstante } from './cripto'
+import { COOKIE_APARELHO, COOKIE_SESSAO, VALIDADE_SEGUNDOS } from './config'
 
 export interface Sessao {
   aparelhoId: string
@@ -74,4 +74,38 @@ export async function sessaoDaRequisicao(req: { headers: Headers }): Promise<Ses
     .find((c) => c.startsWith(`${COOKIE_SESSAO}=`))
   if (!par) return null
   return lerCookieSessao(decodeURIComponent(par.slice(COOKIE_SESSAO.length + 1)))
+}
+
+/**
+ * Cookie que guarda qual vaga é deste aparelho: <id>.<assinatura>.
+ * A assinatura impede alguém de mandar o id de OUTRO aparelho (que aparece na
+ * lista de Configurações) para tomar a vaga dele.
+ */
+export async function montarCookieAparelho(aparelhoId: string): Promise<string> {
+  return `${aparelhoId}.${base64url(await hmac(await chaveAparelho(), `aparelho:${aparelhoId}`))}`
+}
+
+export interface CookieAparelho {
+  id: string
+  /** true quando veio da versão anterior, sem assinatura. */
+  legado: boolean
+}
+
+export async function lerCookieAparelho(valor: string | undefined | null): Promise<CookieAparelho | null> {
+  if (!valor) return null
+  const [id, assinatura, ...resto] = valor.split('.')
+  if (!uuidValido(id) || resto.length) return null
+  if (assinatura === undefined) return { id, legado: true }
+  const certa = base64url(await hmac(await chaveAparelho(), `aparelho:${id}`))
+  return iguaisTempoConstante(assinatura, certa) ? { id, legado: false } : null
+}
+
+export const opcoesCookieAparelho = {
+  name: COOKIE_APARELHO,
+  httpOnly: true,
+  secure: true,
+  sameSite: 'lax' as const,
+  path: '/',
+  // Dura mais que a sessão, para reaproveitar a vaga quando a sessão vencer.
+  maxAge: 400 * 24 * 60 * 60,
 }

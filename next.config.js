@@ -37,6 +37,20 @@ const nextConfig = {
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          // Só a própria VitallCam usa câmera e microfone; o resto fica desligado.
+          {
+            key: 'Permissions-Policy',
+            value:
+              'camera=(self), microphone=(self), clipboard-write=(self), fullscreen=(self), ' +
+              'geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), interest-cohort=()',
+          },
+          // Regras que não mexem no funcionamento das telas: nada de plugin,
+          // nenhum formulário mandando para outro site, nenhum <base> trocando
+          // os endereços e nenhum site de fora abrindo a VitallCam num quadro.
+          {
+            key: 'Content-Security-Policy',
+            value: "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests",
+          },
         ],
       },
     ]

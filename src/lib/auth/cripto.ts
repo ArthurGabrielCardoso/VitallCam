@@ -61,15 +61,52 @@ export function segredoJwt(): string {
   return s
 }
 
+/** E-mail como a pessoa digita: sem espaços nas pontas e sem diferença de maiúsculas. */
+export function normalizarEmail(email: string): string {
+  return email.trim().toLowerCase()
+}
+
 /**
- * Chave dos cookies, derivada do segredo do Supabase para não exigir mais uma
- * variável. Derivar com rótulo próprio separa os usos: quem visse um cookie
- * não aprende nada sobre o segredo.
+ * E-mail e senha da clínica, das variáveis da Vercel. Sem os dois (ou com
+ * senha curta demais) o login fica fechado.
  */
-let chaveSessaoCache: Uint8Array | null = null
+export function credenciaisClinica(tamanhoMinimoSenha: number): { email: string; senha: string } {
+  const email = normalizarEmail(process.env.CLINICA_EMAIL || '')
+  const senha = (process.env.CLINICA_SENHA || '').trim()
+  if (!email.includes('@') || senha.length < tamanhoMinimoSenha) {
+    throw new ConfiguracaoAusenteError('CLINICA_EMAIL ou CLINICA_SENHA ausente ou inválido')
+  }
+  return { email, senha }
+}
+
+/** Resumo de e-mail + senha. É o que se compara no login, sempre do mesmo tamanho. */
+export function resumoCredenciais(email: string, senha: string): Promise<string> {
+  return sha256Hex(`vitallcam:login:v2\n${normalizarEmail(email)}\n${senha}`)
+}
+
+/**
+ * Chave do cookie de sessão. Sai do segredo do Supabase E do e-mail e senha da
+ * clínica: trocar qualquer um deles na Vercel derruba todas as sessões no
+ * deploy seguinte, sem precisar mexer no banco.
+ */
+let chaveSessaoCache: { base: string; chave: Uint8Array } | null = null
 export async function chaveSessao(): Promise<Uint8Array> {
-  if (!chaveSessaoCache) chaveSessaoCache = await hmac(segredoJwt(), 'vitallcam:cookie-sessao:v1')
-  return chaveSessaoCache
+  const { email, senha } = credenciaisClinica(1)
+  const base = `${segredoJwt()}\n${await resumoCredenciais(email, senha)}`
+  if (chaveSessaoCache?.base !== base) {
+    chaveSessaoCache = { base, chave: await hmac(base, 'vitallcam:cookie-sessao:v2') }
+  }
+  return chaveSessaoCache.chave
+}
+
+/**
+ * Chave do cookie que guarda o id do aparelho. Esta NÃO muda com a senha, para
+ * o aparelho reaproveitar a vaga dele depois de uma troca de senha.
+ */
+let chaveAparelhoCache: Uint8Array | null = null
+export async function chaveAparelho(): Promise<Uint8Array> {
+  if (!chaveAparelhoCache) chaveAparelhoCache = await hmac(segredoJwt(), 'vitallcam:cookie-aparelho:v1')
+  return chaveAparelhoCache
 }
 
 /** JWT HS256 aceito pelo Supabase (PostgREST, Storage e Realtime). */

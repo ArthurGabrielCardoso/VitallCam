@@ -7,11 +7,18 @@
  */
 
 import { NextResponse, type NextRequest } from 'next/server'
-import { RECHECAGEM_MS, TOLERANCIA_FALHA_MS, VALIDADE_DIAS, COOKIE_SESSAO } from '@/lib/auth/config'
-import { lerCookieSessao, montarCookieSessao, opcoesCookieSessao } from '@/lib/auth/sessao'
+import { COOKIE_APARELHO, COOKIE_SESSAO, RECHECAGEM_MS, TOLERANCIA_FALHA_MS, VALIDADE_DIAS } from '@/lib/auth/config'
+import {
+  lerCookieAparelho,
+  lerCookieSessao,
+  montarCookieAparelho,
+  montarCookieSessao,
+  opcoesCookieAparelho,
+  opcoesCookieSessao,
+} from '@/lib/auth/sessao'
 import { rpcServico } from '@/lib/auth/banco'
 import { sha256Hex } from '@/lib/auth/cripto'
-import { cidadeDaRequisicao, ipDaRequisicao, userAgentCurto } from '@/lib/auth/requisicao'
+import { cidadeDaRequisicao, ipDaRequisicao, mesmaOrigem, userAgentCurto } from '@/lib/auth/requisicao'
 
 /** O que abre sem login. Cada item tem um motivo. */
 /** Arquivos da pasta public: ícones, logos, animações e o APK do tablet. Nenhum tem dado de paciente. */
@@ -55,14 +62,22 @@ function negar(req: NextRequest, limparCookie: boolean) {
   return resposta
 }
 
+const METODOS_SEGUROS = new Set(['GET', 'HEAD', 'OPTIONS'])
+
 export async function middleware(req: NextRequest) {
+  // Pedido que grava ou apaga, vindo de outro site, nunca passa (mesmo com o
+  // cookie do aparelho, que o navegador mandaria junto).
+  if (!METODOS_SEGUROS.has(req.method) && !mesmaOrigem(req)) {
+    return NextResponse.json({ error: 'Pedido recusado.' }, { status: 403, headers: { 'Cache-Control': 'no-store' } })
+  }
+
   if (rotaPublica(req)) return NextResponse.next()
 
   let sessao
   try {
     sessao = await lerCookieSessao(req.cookies.get(COOKIE_SESSAO)?.value)
   } catch (erro) {
-    // Sem SUPABASE_JWT_SECRET não dá para conferir nada: fecha tudo.
+    // Sem SUPABASE_JWT_SECRET, CLINICA_EMAIL ou CLINICA_SENHA não dá para conferir nada: fecha tudo.
     console.error('[login] configuração ausente:', erro instanceof Error ? erro.message : erro)
     return negar(req, false)
   }
@@ -95,6 +110,12 @@ export async function middleware(req: NextRequest) {
     ...opcoesCookieSessao,
     value: await montarCookieSessao({ ...sessao, verificadoEm: agora }),
   })
+  // Garante que o cookie da vaga esteja assinado (aparelhos da versão anterior
+  // ganham a assinatura aqui, sem precisar entrar de novo).
+  const vaga = await lerCookieAparelho(req.cookies.get(COOKIE_APARELHO)?.value)
+  if (!vaga || vaga.legado || vaga.id !== sessao.aparelhoId) {
+    resposta.cookies.set({ ...opcoesCookieAparelho, value: await montarCookieAparelho(sessao.aparelhoId) })
+  }
   return resposta
 }
 

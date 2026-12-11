@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseServidor } from '@/lib/supabase-servidor'
+import { restServico } from '@/lib/auth/banco'
+import { mesmaOrigem } from '@/lib/auth/requisicao'
 
 /**
  * Cliente sem os tipos gerados, só para esta tabela.
@@ -54,23 +56,50 @@ function tabelaFaltando(erro: { code?: string; message?: string } | null): boole
     || /diagnostico_impressao/.test(erro.message || '')
 }
 
+/**
+ * Esta rota grava sem login (o app Android manda por fora do WebView), então
+ * tem teto: cada trilha até TAMANHO_MAX caracteres e no máximo MAX_POR_DIA
+ * trilhas em 24 horas. Quem mandar lixo em massa só enche a cota do dia do
+ * diagnóstico; o banco do app não enche.
+ */
+const TAMANHO_MAX = 12_000
+const MAX_POR_DIA = 300
+
+async function cotaDoDiaCheia(): Promise<boolean> {
+  const desde = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
+  // Pede a linha de número MAX_POR_DIA: se ela existir, a cota acabou.
+  const linhas = await restServico<unknown[]>(
+    `/rest/v1/diagnostico_impressao?select=created_at&created_at=gte.${encodeURIComponent(desde)}` +
+      `&order=created_at.desc&limit=1&offset=${MAX_POR_DIA - 1}`,
+  )
+  return Array.isArray(linhas) && linhas.length > 0
+}
+
 export async function POST(req: NextRequest) {
-  const trilha = await req.text()
+  const tamanhoDeclarado = Number(req.headers.get('content-length') || 0)
+  if (tamanhoDeclarado > TAMANHO_MAX * 4) return NextResponse.json({ ok: false }, { status: 413 })
+
+  const trilha = (await req.text()).slice(0, TAMANHO_MAX)
   if (!trilha.trim()) return NextResponse.json({ ok: true, ignorado: 'vazio' })
+
+  try {
+    if (await cotaDoDiaCheia()) return NextResponse.json({ ok: false, ignorado: 'cota' }, { status: 429 })
+  } catch (erro) {
+    if (!tabelaFaltando({ message: erro instanceof Error ? erro.message : '' })) {
+      console.error('[debug-log] cota:', erro instanceof Error ? erro.message : erro)
+      return NextResponse.json({ ok: false }, { status: 503 })
+    }
+  }
 
   const origem = /^NAVEGADOR/m.test(trilha) ? 'navegador' : 'app'
   const { error } = await banco()
     .from('diagnostico_impressao')
-    .insert({ origem, trilha: trilha.slice(0, 20_000) })
+    .insert({ origem, trilha })
 
   if (error) {
-    if (tabelaFaltando(error)) {
-      return NextResponse.json({
-        ok: false,
-        erro: 'rode a migration 20260903_add_diagnostico_impressao.sql',
-      })
-    }
-    return NextResponse.json({ ok: false, erro: error.message }, { status: 500 })
+    if (tabelaFaltando(error)) return NextResponse.json({ ok: false })
+    console.error('[debug-log] erro ao gravar:', error.message)
+    return NextResponse.json({ ok: false }, { status: 500 })
   }
 
   // Guardar para sempre uma ferramenta que só investiga a semana corrente seria
@@ -112,7 +141,8 @@ export async function GET(req: NextRequest) {
   })
 }
 
-export async function DELETE() {
+export async function DELETE(req: NextRequest) {
+  if (!mesmaOrigem(req)) return NextResponse.json({ ok: false }, { status: 403 })
   const { error } = await banco().from('diagnostico_impressao').delete().gte('created_at', '1970-01-01')
   if (error) return NextResponse.json({ ok: false, erro: error.message }, { status: 500 })
   return NextResponse.json({ ok: true })

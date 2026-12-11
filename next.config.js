@@ -31,6 +31,12 @@ const nextConfig = {
             key: 'Expires',
             value: '0',
           },
+          // Segurança básica: o navegador não "adivinha" tipo de arquivo, outro
+          // site não abre a VitallCam dentro de um quadro (golpe de clique
+          // escondido) e os links para fora não levam o endereço completo.
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
         ],
       },
     ]

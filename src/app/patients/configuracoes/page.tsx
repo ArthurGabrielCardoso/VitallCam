@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { BarChart3, ChevronRight, ClipboardList, Download, MonitorSmartphone, Settings } from 'lucide-react'
+import { BarChart3, ChevronRight, ClipboardList, Download, MonitorSmartphone, Settings, ShieldCheck } from 'lucide-react'
 
 const options = [
   {
@@ -17,6 +17,13 @@ const options = [
     description: 'Acompanhe sessões, tempo de captura, pacientes e quantidade de fotos.',
     icon: BarChart3,
     tone: 'bg-dourado-50 text-dourado-700 border-dourado-100',
+  },
+  {
+    href: '/patients/configuracoes/aparelhos',
+    title: 'Aparelhos autorizados',
+    description: 'Veja quem pode abrir a VitallCam, o último acesso e de qual internet veio. Apague o que não usa mais.',
+    icon: ShieldCheck,
+    tone: 'bg-teal-50 text-teal-700 border-teal-100',
   },
 ]
 

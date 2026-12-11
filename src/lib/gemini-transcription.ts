@@ -1,4 +1,4 @@
-import { GoogleGenAI } from "@google/genai"
+import { geminiPeloServidor } from "./gemini-cliente"
 
 /**
  * Pós-processamento de transcrição odontológica usando Gemini 2.0 Flash
@@ -30,14 +30,8 @@ export async function postProcessDentalTranscription(
   rawTranscription: string,
   segments?: TranscriptionSegment[]
 ): Promise<PostProcessedTranscription> {
-  const apiKey = process.env.NEXT_PUBLIC_GEMINI_API_KEY
-
-  if (!apiKey) {
-    throw new Error('GEMINI_API_KEY não configurada')
-  }
-
-  // Inicializar Google GenAI
-  const ai = new GoogleGenAI({ apiKey })
+  // A chave fica no servidor (/api/gemini)
+  const ai = geminiPeloServidor()
 
   // Criar contexto com segmentos de speaker se disponível
   let contextInfo = ""
@@ -183,13 +177,7 @@ Formato esperado:
 export async function quickCorrectTranscription(
   rawTranscription: string
 ): Promise<string> {
-  const apiKey = process.env.NEXT_PUBLIC_GEMINI_API_KEY
-
-  if (!apiKey) {
-    return rawTranscription // Fallback
-  }
-
-  const ai = new GoogleGenAI({ apiKey })
+  const ai = geminiPeloServidor()
 
   const prompt = `Corrija apenas erros óbvios de transcrição neste texto odontológico. Mantenha o texto original o máximo possível, apenas corrigindo palavras claramente erradas e adicionando pontuação básica:
 

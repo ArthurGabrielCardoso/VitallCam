@@ -2,7 +2,6 @@ import { useState, useRef, useCallback, useEffect } from 'react'
 import { supabase } from '@/lib/supabase'
 import { Transcription, NewTranscription, NewTranscriptionSegment } from '@/lib/types'
 import { useToast } from '@/hooks/use-toast'
-import { postProcessDentalTranscription } from '@/lib/gemini-transcription'
 
 interface UseTranscriptionProps {
   patientId: string
@@ -161,70 +160,22 @@ export function useTranscription({ patientId }: UseTranscriptionProps) {
 
         // PASSO 1: Salvar transcrição bruta
         setCurrentText(rawText)
-        console.log('[Transcrição] Texto bruto salvo. Iniciando pós-processamento com Gemini...')
-
-        // PASSO 2: Pós-processamento com Gemini
-        toast({
-          title: 'Aprimorando transcrição...',
-          description: 'Gemini AI está corrigindo e formatando o texto',
-        })
-
-        try {
-          const postProcessed = await postProcessDentalTranscription(
-            rawText,
-            result.segments
-          )
-
-          console.log('[Transcrição] Pós-processamento Gemini concluído')
-          console.log('[Transcrição] Melhorias aplicadas:', postProcessed.improvements)
-
-          // Usar texto corrigido/formatado
-          const finalText = postProcessed.formatted_text
-          setCurrentText(finalText)
-
-          // PASSO 3: Salvar segmentos
-          if (result.segments && Array.isArray(result.segments)) {
-            for (const segment of result.segments) {
-              await saveTranscriptionSegment(
-                currentTranscriptionId,
-                segment,
-                sequenceNumberRef.current++
-              )
-            }
+        if (result.segments && Array.isArray(result.segments)) {
+          for (const segment of result.segments) {
+            await saveTranscriptionSegment(
+              currentTranscriptionId,
+              segment,
+              sequenceNumberRef.current++
+            )
           }
-
-          // PASSO 4: Atualizar transcrição completa no banco com texto melhorado
-          await updateTranscriptionText(currentTranscriptionId, finalText)
-
-          console.log('[Transcrição] ✅ Transcrição completa + pós-processamento salvo!')
-
-          // Notificar usuário com detalhes
-          toast({
-            title: 'Transcrição concluída!',
-            description: `${finalText.split(' ').length} palavras | ${postProcessed.improvements.length} melhorias aplicadas`,
-          })
-
-        } catch (geminiError) {
-          console.error('[Transcrição] Erro no pós-processamento Gemini:', geminiError)
-
-          // Fallback: usar texto bruto se Gemini falhar
-          if (result.segments && Array.isArray(result.segments)) {
-            for (const segment of result.segments) {
-              await saveTranscriptionSegment(
-                currentTranscriptionId,
-                segment,
-                sequenceNumberRef.current++
-              )
-            }
-          }
-
-          await updateTranscriptionText(currentTranscriptionId, rawText)
-
-          toast({
-            title: 'Transcrição concluída!',
-            description: `${rawText.split(' ').length} palavras (sem pós-processamento)`,
-          })
         }
+
+        await updateTranscriptionText(currentTranscriptionId, rawText)
+
+        toast({
+          title: 'Transcrição concluída!',
+          description: `${rawText.split(' ').length} palavras`,
+        })
       }
 
     } catch (error) {

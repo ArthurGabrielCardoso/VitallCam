@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom'
 import { Photo, Patient } from '@/lib/types'
 import {
   X, Printer, Plus, Bold, Italic, List, ListOrdered,
-  Heading2, Sparkles, Trash2, Underline as UnderlineIcon,
+  Heading2, Trash2, Underline as UnderlineIcon,
   AlignLeft, AlignCenter, ArrowUp, ArrowDown, FileText, ImagePlus,
   ArrowLeft, Folder, ChevronLeft, ChevronRight, Pencil, PanelLeftOpen, PanelLeftClose,
 } from 'lucide-react'
@@ -85,7 +85,6 @@ export default function PrintLayoutEditor({
   const { toast } = useToast()
   const [pages, setPages] = useState<Page[]>(() => buildInitialPages(initialPhotos))
   const [selectedSlot, setSelectedSlot] = useState<{ pageId: string; slotIndex: number } | null>(null)
-  const [aiLoading, setAiLoading] = useState(false)
   const [activeEditorId, setActiveEditorId] = useState<string | null>(null)
   const editorRefs = useRef<Record<string, HTMLDivElement | null>>({})
   const lastSelectionRef = useRef<{ id: string; range: Range } | null>(null)
@@ -379,42 +378,6 @@ export default function PrintLayoutEditor({
     }
   }
 
-  const aiImproveSelection = async () => {
-    const saved = lastSelectionRef.current
-    const text = saved?.range.toString().trim()
-    if (!saved || !text) {
-      toast({ variant: 'destructive', title: 'Selecione um trecho do texto primeiro' })
-      return
-    }
-    setAiLoading(true)
-    try {
-      // A chave fica no servidor (/api/gemini)
-      const { geminiPeloServidor } = await import('@/lib/gemini-cliente')
-      const ai = geminiPeloServidor()
-      const prompt = `Você é um assistente para laudos odontológicos. Melhore o trecho a seguir mantendo o sentido, corrigindo gramática e deixando o texto profissional, claro e conciso. Não invente informações. Responda APENAS com o texto melhorado, sem aspas nem comentários.\n\nTrecho:\n${text}`
-      const response = await ai.models.generateContent({
-        model: 'gemini-2.0-flash-exp',
-        contents: [{ text: prompt }],
-      })
-      const improved = response.candidates?.[0]?.content?.parts?.[0]?.text?.trim()
-      if (!improved) throw new Error('Resposta vazia da IA')
-      restoreSelection()
-      document.execCommand('insertText', false, improved)
-      const el = editorRefs.current[saved.id]
-      if (el) {
-        setPages(prev => prev.map(p =>
-          p.type === 'text' && p.id === saved.id ? { ...p, html: el.innerHTML } : p
-        ))
-      }
-      toast({ title: 'Texto melhorado pela IA' })
-    } catch (e) {
-      console.error(e)
-      toast({ variant: 'destructive', title: 'Erro na IA', description: 'Tente novamente' })
-    } finally {
-      setAiLoading(false)
-    }
-  }
-
   const handlePrint = () => {
     const hasPhoto = pages.some(p => p.type === 'photos' && p.slots.some(s => s))
     const hasText = pages.some(p => p.type === 'text' && p.html.replace(/<[^>]*>/g, '').trim().length > 0)
@@ -561,17 +524,6 @@ export default function PrintLayoutEditor({
               <Divider />
               <ToolbarBtn onClick={() => exec('justifyLeft')} title="Alinhar à esquerda"><AlignLeft className="w-4 h-4" /></ToolbarBtn>
               <ToolbarBtn onClick={() => exec('justifyCenter')} title="Centralizar"><AlignCenter className="w-4 h-4" /></ToolbarBtn>
-              <Divider />
-              <button
-                onMouseDown={(e) => { e.preventDefault(); captureSelection() }}
-                onClick={aiImproveSelection}
-                disabled={aiLoading}
-                className="h-8 w-8 md:w-auto md:px-2.5 rounded border border-teal-200 bg-teal-50 text-xs font-medium text-teal-700 hover:bg-teal-100 disabled:opacity-50 transition-colors flex items-center justify-center md:gap-1"
-                title="Melhorar texto selecionado com IA"
-              >
-                <Sparkles className={`w-3.5 h-3.5 ${aiLoading ? 'animate-pulse' : ''}`} />
-                <span className="hidden md:inline">{aiLoading ? 'Melhorando...' : 'Melhorar com IA'}</span>
-              </button>
             </div>
             <div className="hidden sm:flex flex-1 justify-end text-[11px] text-gray-500 px-2">
               <span className="hidden sm:inline whitespace-nowrap">

@@ -4,7 +4,7 @@
 
 create extension if not exists pgcrypto;
 
--- Aparelhos autorizados (tablet, TV Box, computadores). Até 5 ao mesmo tempo.
+-- Aparelhos autorizados (tablet, TV Box, computadores). Até 6 ao mesmo tempo (era 5).
 create table if not exists public.vc_aparelhos (
   id uuid primary key default gen_random_uuid(),
   nome text not null check (char_length(nome) between 1 and 40),

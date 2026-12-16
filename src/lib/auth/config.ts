@@ -12,7 +12,7 @@ export const COOKIE_SESSAO = 'vc_sessao'
 export const COOKIE_APARELHO = 'vc_aparelho'
 
 /** Quantos aparelhos podem estar autorizados ao mesmo tempo. */
-export const LIMITE_APARELHOS = 5
+export const LIMITE_APARELHOS = 6
 
 /** Dias sem abrir o app até pedir a senha de novo. Cada uso renova a contagem. */
 export const VALIDADE_DIAS = 30

@@ -61,7 +61,7 @@ function tipoDeAparelho(ua: string | null): string {
 export default function AparelhosPage() {
   const router = useRouter()
   const [aparelhos, setAparelhos] = useState<Aparelho[] | null>(null)
-  const [limite, setLimite] = useState(5)
+  const [limite, setLimite] = useState(6)
   const [erro, setErro] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState<string | null>(null)
   const [confirmando, setConfirmando] = useState<string | null>(null)
